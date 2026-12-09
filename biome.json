@@ -10,6 +10,7 @@
 		"includes": [
 			"**",
 			"!**/src/routeTree.gen.ts",
+			"!**/worker-configuration.d.ts",
 			"!**/src/components/ui",
 			"!**/src/styles.css",
 			"!**/pnpm-lock.yaml",

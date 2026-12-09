@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv, requireDatabaseUrl } from "./env";
+import { parseEnv, requireConnectionString, requireDatabaseUrl } from "./env";
 
 describe("env", () => {
 	it("env parses an empty environment without throwing", () => {
@@ -32,5 +32,43 @@ describe("env", () => {
 		);
 		const url = "postgres://tabletop:tabletop@localhost:5432/tabletop";
 		expect(requireDatabaseUrl(parseEnv({ DATABASE_URL: url }))).toBe(url);
+	});
+
+	it("env accepts a hyperdrive binding with a postgres connection string", () => {
+		const url = "postgres://user:pass@hyperdrive.local:5432/tabletop";
+		// Workers passes the binding object; Zod reads its property.
+		const binding = { connectionString: url, host: "hyperdrive.local" };
+		expect(parseEnv({ HYPERDRIVE: binding }).HYPERDRIVE?.connectionString).toBe(
+			url,
+		);
+	});
+
+	it("env rejects a hyperdrive binding without a postgres connection string", () => {
+		expect(() => parseEnv({ HYPERDRIVE: {} })).toThrow();
+		expect(() =>
+			parseEnv({ HYPERDRIVE: { connectionString: "http://example.test/db" } }),
+		).toThrow();
+	});
+
+	it("requireConnectionString prefers hyperdrive over DATABASE_URL", () => {
+		const hyperdrive = "postgres://user:pass@hyperdrive.local:5432/tabletop";
+		const direct = "postgres://tabletop:tabletop@localhost:5432/tabletop";
+		expect(
+			requireConnectionString(
+				parseEnv({
+					HYPERDRIVE: { connectionString: hyperdrive },
+					DATABASE_URL: direct,
+				}),
+			),
+		).toBe(hyperdrive);
+		expect(requireConnectionString(parseEnv({ DATABASE_URL: direct }))).toBe(
+			direct,
+		);
+	});
+
+	it("requireConnectionString throws when neither is set", () => {
+		expect(() => requireConnectionString(parseEnv({}))).toThrow(
+			"No database connection: set the HYPERDRIVE binding or DATABASE_URL.",
+		);
 	});
 });

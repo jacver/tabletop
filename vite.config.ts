@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -12,8 +13,24 @@ export default defineConfig(({ mode }) => {
 	const isTest = mode === "test";
 
 	return {
-		resolve: { tsconfigPaths: true },
+		resolve: {
+			tsconfigPaths: true,
+			// `cloudflare:workers` only exists in workerd; unit tests that import
+			// the route tree reach the one module that imports it.
+			alias: isTest
+				? {
+						"cloudflare:workers": new URL(
+							"./src/test/cloudflare-workers-stub.ts",
+							import.meta.url,
+						).pathname,
+					}
+				: undefined,
+		},
 		plugins: [
+			// Builds the server for Cloudflare Workers and runs `dev`/`preview` in
+			// workerd. Stays on in SPA mode: the SPA build still prerenders its
+			// shell through the SSR environment, which imports `cloudflare:workers`.
+			!isTest && cloudflare({ viteEnvironment: { name: "ssr" } }),
 			tailwindcss(),
 			// The Start plugin builds the SSR/server bundles; unit tests render
 			// components directly and don't need it.

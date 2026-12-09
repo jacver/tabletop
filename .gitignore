@@ -7,6 +7,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+.dev.vars*
 .nitro
 .tanstack
 .wrangler
@@ -18,5 +19,6 @@ __unconfig*
 test-results
 playwright-report
 playwright-report-spa
+playwright-report-staging
 blob-report
 playwright/.cache
