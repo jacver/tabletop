@@ -3,7 +3,9 @@
 # wipes it. Throwaway local credentials, bound to localhost only.
 services:
   postgres:
-    image: postgres:18-alpine
+    # Docker's official postgres image, pulled from AWS's public mirror of
+    # Docker Hub: cloud sessions hit Docker Hub's anonymous pull limit.
+    image: public.ecr.aws/docker/library/postgres:18-alpine
     environment:
       POSTGRES_USER: tabletop
       POSTGRES_PASSWORD: tabletop
