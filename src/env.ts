@@ -10,6 +10,8 @@ import { z } from "zod";
  * imports this one. Server code calls `parseEnv` with the runtime's source
  * (the Workers `env` binding, or `process.env` on a Node host) when it needs it.
  */
+const postgresUrl = z.url({ protocol: /^postgres(ql)?$/ });
+
 export const envSchema = z.object({
 	// Local tooling, tests and the seed CLI connect with this. On Workers the
 	// connection string comes from the Hyperdrive binding instead (F03), so it
@@ -17,13 +19,18 @@ export const envSchema = z.object({
 	// counts as unset, so `requireDatabaseUrl` can explain what to do.
 	DATABASE_URL: z.preprocess(
 		(value) => (value === "" ? undefined : value),
-		z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+		postgresUrl.optional(),
 	),
+	// Cloudflare Hyperdrive binding (Workers only). Zod reads
+	// `connectionString` off the binding object and drops the rest.
+	HYPERDRIVE: z.object({ connectionString: postgresUrl }).optional(),
+	// The deployed commit, set with `wrangler deploy --var GIT_SHA:<sha>`.
+	GIT_SHA: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
-export function parseEnv(source: Record<string, unknown>): Env {
+export function parseEnv(source: object): Env {
 	return envSchema.parse(source);
 }
 
@@ -35,4 +42,18 @@ export function requireDatabaseUrl(env: Env): string {
 		);
 	}
 	return env.DATABASE_URL;
+}
+
+/**
+ * The connection string the app server uses: Hyperdrive's when the binding is
+ * present (Workers), else `DATABASE_URL` (a Node host).
+ */
+export function requireConnectionString(env: Env): string {
+	const connectionString = env.HYPERDRIVE?.connectionString ?? env.DATABASE_URL;
+	if (!connectionString) {
+		throw new Error(
+			"No database connection: set the HYPERDRIVE binding or DATABASE_URL.",
+		);
+	}
+	return connectionString;
 }
