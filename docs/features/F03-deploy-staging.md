@@ -2,7 +2,7 @@
 
 - **Branch:** `chore/F03-deploy-staging`
 - **Sessions:** `[F03] deploy-staging · plan`, `· build`, `· review`
-- **Status:** Planned, awaiting approval
+- **Status:** Approved 2026-12-09, building
 
 Items marked **Assumed** are defaults chosen by the plan session for the owner
 to confirm or change. Items marked **Verify** were checked against current
@@ -461,7 +461,7 @@ GitHub's from `github/docs`. Versions and dates from the npm registry.
 | Custom domains | Cloudflare creates the DNS record and certificate; needs an active zone. `routes` with `custom_domain: true`; adding `routes` makes `workers_dev` default to false on the next deploy. | developers.cloudflare.com/workers/configuration/routing/custom-domains, /workers-dev |
 | CI auth | Secrets `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers", scoped to one account and zone) and `CLOUDFLARE_ACCOUNT_ID`; the workflow runs `wrangler deploy`. | developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions |
 | GitHub Environments | "For access to environments, environment secrets, and deployment branches in private or internal repositories, you must use GitHub Pro, GitHub Team, or GitHub Enterprise." | `github/docs` `data/reusables/gated-features/environments.md` |
-| Docker Hub in cloud sessions | `pnpm db:up` failed today with `429 Too Many Requests` pulling `postgres:18-alpine`. The preinstalled apt Postgres worked as F02's fallback describes. | Ran in this container |
+| Docker Hub in cloud sessions | Resolved by PR #6: `compose.yaml` and CI now pull `public.ecr.aws/docker/library/postgres:18-alpine`, a mirror of Docker's official image, so Docker Hub's anonymous pull limit (`429` in the plan session) no longer applies. In the build session `pnpm db:up` still failed, for a different reason: the mirror redirects layer downloads to a CloudFront host that this session's network policy doesn't allow. The apt Postgres 16 fallback (F02) was used; CI (Postgres 18) is the reference. | Plan session; build session, 2026-12-09 |
 
 Couldn't check: TanStack's and Better Auth's own sites (unreachable; used
 their repos/tarballs); the exact API token permissions a custom-domain deploy
@@ -576,8 +576,9 @@ build session records which was needed.
 
 ## Steps for the build session
 
-1. Postgres: `pnpm db:up`. If Docker Hub answers 429, use the apt Postgres
-   fallback from F02's build steps (same `DATABASE_URL`).
+1. Postgres: `pnpm db:up` (pulls from the ECR mirror since PR #6). If the
+   pull fails, use the apt Postgres fallback from F02's build steps (same
+   `DATABASE_URL`).
 2. Dependencies (Scope 1), `allowBuilds`, `wrangler.jsonc` with placeholders,
    Vite/TS changes, `pnpm cf-typegen`.
 3. Tests first (Acceptance criteria), then `src/env.ts`, `worker-env.ts`,
@@ -627,7 +628,7 @@ Workers Paid / Node host, with the row of the decision rule it met.
 | Pending deploys collapse under fast merges | Concurrency keeps the newest; staging always ends on the latest `main`. |
 | `pnpm e2e` now needs Postgres (health test) | CI has it; README says so. |
 | Committed `worker-configuration.d.ts` is large and drifts | Generated, ignored by Biome, CI fails on a diff. |
-| Docker Hub rate limits in cloud sessions | apt Postgres fallback (F02). Follow-up on the cloud environment. |
+| Docker Hub rate limits in cloud sessions | Resolved by the ECR mirror (PR #6). If a session's network blocks the mirror's CloudFront layer host, use the apt Postgres fallback (F02). |
 | `pg` with Neon's `sslmode=require` | `pg` 8.x treats it as `verify-full` and may print a deprecation notice in the migrate step; harmless. If the build sees a TLS error, record it and use Neon's string unchanged otherwise. |
 
 ## Follow-ups
@@ -649,7 +650,8 @@ Workers Paid / Node host, with the row of the decision rule it met.
   environment-specific; production domain; least-privilege database role for
   the app (and a dedicated Hyperdrive role, as Cloudflare recommends).
 - **Cloud environment:** allow `tanstack.com`, `www.better-auth.com`,
-  `neon.com`; Docker Hub 429s suggest a registry mirror or the apt fallback
-  in a setup script.
+  `neon.com`. Docker Hub 429s are resolved by the ECR mirror (PR #6); the
+  build session's network still refused the mirror's CloudFront layer host,
+  so allow that host too if `pnpm db:up` should work in cloud sessions.
 - **Vitest in workerd** (`@cloudflare/vitest-pool-workers`) if server code
   starts depending on Workers-only APIs beyond `env`.
