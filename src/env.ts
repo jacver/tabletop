@@ -26,6 +26,8 @@ export const envSchema = z.object({
 	HYPERDRIVE: z.object({ connectionString: postgresUrl }).optional(),
 	// The deployed commit, set with `wrangler deploy --var GIT_SHA:<sha>`.
 	GIT_SHA: z.string().min(1).optional(),
+	// SPIKE (F03, Scope 9): removed with the spike route before merge.
+	SPIKE_TOKEN: z.string().min(32).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
