@@ -480,6 +480,10 @@ query test stands in for the pattern), **Playwright happy path** and
   than a day in the global setup.
 - **Postgres row-level security** as defense in depth behind rule 1: worth
   a decision before sharing (read-only links) ships.
+- **Done (2026-12-09): Postgres image from a mirror.** `compose.yaml` and
+  CI pull `public.ecr.aws/docker/library/postgres:18-alpine`, AWS's mirror of
+  Docker's official image (same image ID as `postgres:18-alpine`), because
+  new cloud sessions got HTTP 429 from Docker Hub's anonymous pull limit.
 - **Cloud environment:** a setup script that starts `dockerd`, and allowing
   `orm.drizzle.team` and `developers.cloudflare.com` (both unreachable from
   cloud sessions today) would save future sessions time.

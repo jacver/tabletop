@@ -22,7 +22,7 @@ jobs:
     # Same throwaway credentials and image as compose.yaml; not secrets.
     services:
       postgres:
-        image: postgres:18-alpine
+        image: public.ecr.aws/docker/library/postgres:18-alpine
         env:
           POSTGRES_USER: tabletop
           POSTGRES_PASSWORD: tabletop
