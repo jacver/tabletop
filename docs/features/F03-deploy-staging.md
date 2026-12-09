@@ -604,7 +604,31 @@ build session records which was needed.
 
 ## Spike results
 
-*To be filled by the build session.* For each config (`default`, `owasp`)
+### Local (build session, 2026-12-09)
+
+`pnpm build`, then `pnpm exec wrangler dev` on the built output (workerd
+1.20261201.1, 4 vCPU cloud container, Node 26.13.1), token from a gitignored
+`.dev.vars`. 20 sequential requests per config, all 200. No token or a wrong
+token → 404. Responses carry `Cache-Control: no-store` and
+`X-Robots-Tag: noindex`. For comparison only: staging decides.
+
+| Config | `inWorkerMs` min / median / p95 / max | client `time_total` min / median / p95 / max |
+| --- | --- | --- |
+| `default` (Better Auth: N=16384, r=16, p=1) | 63 / 70 / 85 / 101 ms | 69 / 77 / 97 / 111 ms |
+| `owasp` (N=2^15, r=8, p=3) | 176 / 182.5 / 205 / 219 ms | 181 / 189 / 211 / 226 ms |
+
+**Bundled scrypt:** `node:crypto`. The built `dist/server/assets/router-*.js`
+has `import { randomBytes, scrypt } from "node:crypto"`, from
+`@better-auth/utils@0.5.2`'s `dist/password.node.mjs` (picked by the
+`workerd` export condition). `@noble/hashes` appears only in a comment, and
+no pure-JS scrypt is bundled.
+
+Both configs are well above the Free plan's 10 ms CPU even on this CPU
+(default median about 7×, owasp about 18×), as the trial predicted.
+
+### Staging
+
+*Blocked until Human steps 1–10.* For each config (`default`, `owasp`)
 and plan tried: min / median / p95 / max of `cpuTimeMs`, `wallTimeMs`,
 client `time_total`; baseline 404 median; count of non-200s and their
 outcomes; the 10-way concurrency result; the local `wrangler dev` numbers;
@@ -653,5 +677,27 @@ Workers Paid / Node host, with the row of the decision rule it met.
   `neon.com`. Docker Hub 429s are resolved by the ECR mirror (PR #6); the
   build session's network still refused the mirror's CloudFront layer host,
   so allow that host too if `pnpm db:up` should work in cloud sessions.
+- **Build deviations (build session, 2026-12-09):**
+  1. `cf-typegen` is `wrangler types --env-file /dev/null`, not plain
+     `wrangler types`. Wrangler adds every name in a local `.env` (or
+     `.dev.vars`) to the generated `Env`, so with a developer's `.env` the
+     output gained `DATABASE_URL` (and `SPIKE_TOKEN` with `.dev.vars`), and
+     CI's `worker types match config` check would fail or pass depending on
+     whose machine generated the file. `--env-file /dev/null` makes it depend
+     on `wrangler.jsonc` only.
+  2. `parseEnv(source: object)` instead of `Record<string, unknown>`. The
+     generated Workers `Env` has no index signature, so `parseEnv(env)` didn't
+     type-check. Zod reads `HYPERDRIVE.connectionString` straight off the
+     binding object (checked under `wrangler dev`), so no mapping was needed
+     in the bridge.
+  3. An extra integration test, `health route returns 503 when no connection
+     string is set`, covers Scope 5 item 4.
+  4. `ci.yml`'s `deploy-staging` sets `STAGING_URL: https://<STAGING_HOST>`
+     once at job level (used by the health poll and `pnpm e2e:staging`).
+     Step 8 fills `<STAGING_HOST>` in **two** files, `wrangler.jsonc` and
+     `ci.yml`, and `<HYPERDRIVE_ID>` in `wrangler.jsonc`.
+  5. The spike route also answers 404 for an unknown `config` value.
+  6. The PR is opened as a draft, because it carries the temporary spike
+     code until Scope 9 step 5.
 - **Vitest in workerd** (`@cloudflare/vitest-pool-workers`) if server code
   starts depending on Workers-only APIs beyond `env`.
